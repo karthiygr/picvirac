@@ -41,7 +41,8 @@ interface Props {
 
 export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   const [gi, setGi] = useState(0);
-  const [ii, setIi] = useState(0);
+  const [cur, setCur] = useState<string | undefined>();
+  const [dragOver, setDragOver] = useState<'keep' | 'rest' | null>(null);
   const [meta, setMeta] = useState<Record<string, PhotoMeta>>({});
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [propsOpen, setPropsOpen] = useState(true);
@@ -50,15 +51,18 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const g = groups[Math.min(gi, groups.length - 1)];
-  const item = g?.items[Math.min(ii, g.items.length - 1)];
+  const isKept = (it: ReviewItem) => !selected.has(it.path) && (it.best || accepted.has(it.path));
+  const orderOf = (grp: ReviewGroup) => [...grp.items.filter(isKept), ...grp.items.filter((i) => !isKept(i))];
+  const order = g ? orderOf(g) : [];
+  const item = order.find((i) => i.path === cur) ?? order[0];
+  const pos = item ? order.indexOf(item) : 0;
+  const kept = order.filter(isKept);
+  const rest = order.filter((i) => !isKept(i));
   const best = g?.items.find((i) => i.best) ?? g?.items[0];
 
   useEffect(() => {
     if (gi >= groups.length) setGi(Math.max(0, groups.length - 1));
   }, [groups.length, gi]);
-  useEffect(() => {
-    if (g && ii >= g.items.length) setIi(Math.max(0, g.items.length - 1));
-  }, [g, ii]);
 
   useEffect(() => {
     if (!g) return;
@@ -75,43 +79,66 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
 
   useEffect(() => {
     stripRef.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [ii, gi]);
+  }, [item?.path, gi]);
   useEffect(() => {
     listRef.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   }, [gi]);
 
   const selectGroup = (n: number) => {
     setGi(Math.max(0, Math.min(groups.length - 1, n)));
-    setIi(0);
+    setCur(undefined);
   };
   const step = (d: number) => {
     if (!g) return;
-    const next = ii + d;
-    if (next >= 0 && next < g.items.length) setIi(next);
-    else if (next >= g.items.length && gi < groups.length - 1) selectGroup(gi + 1);
+    const next = pos + d;
+    if (next >= 0 && next < order.length) setCur(order[next].path);
+    else if (next >= order.length && gi < groups.length - 1) selectGroup(gi + 1);
     else if (next < 0 && gi > 0) {
+      const prev = orderOf(groups[gi - 1]);
       setGi(gi - 1);
-      setIi(groups[gi - 1].items.length - 1);
+      setCur(prev[prev.length - 1].path);
     }
   };
+  const keep = (path: string) => {
+    if (selected.has(path)) toggle(path);
+    setAccepted((s) => new Set(s).add(path));
+  };
+  const discard = (path: string) => {
+    setAccepted((s) => {
+      const n = new Set(s);
+      n.delete(path);
+      return n;
+    });
+    if (!selected.has(path)) toggle(path);
+  };
+  const dropZone = (zone: 'keep' | 'rest') => ({
+    onDragOver: (e: React.DragEvent) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDragOver(zone);
+    },
+    onDragLeave: () => setDragOver(null),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setDragOver(null);
+      const path = e.dataTransfer.getData('text/plain');
+      if (!g?.items.some((i) => i.path === path)) return;
+      if (zone === 'keep') keep(path);
+      else discard(path);
+      setCur(path);
+    },
+  });
 
-  const resolved = (grp: ReviewGroup) => grp.items.length === 1 || grp.items.every((i) => accepted.has(i.path) || selected.has(i.path));
+  const resolved = (grp: ReviewGroup) => grp.items.length === 1 || grp.items.every((i) => i.best || accepted.has(i.path) || selected.has(i.path));
   const accept = () => {
     if (!item) return;
-    if (selected.has(item.path)) toggle(item.path);
-    setAccepted((s) => new Set(s).add(item.path));
+    keep(item.path);
     step(1);
   };
   const markDelete = () => {
     if (!item) return;
-    if (!selected.has(item.path)) {
-      setAccepted((s) => {
-        const n = new Set(s);
-        n.delete(item.path);
-        return n;
-      });
-    }
-    toggle(item.path);
+    if (selected.has(item.path)) toggle(item.path);
+    else discard(item.path);
   };
 
   useEffect(() => {
@@ -140,6 +167,25 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   };
 
   if (!g || !item) return null;
+  const renderTile = (it: ReviewItem) => (
+    <button
+      key={it.path}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', it.path);
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      className={`dup-strip-item ${it.path === item.path ? 'active' : ''} ${selected.has(it.path) ? 'marked' : ''} ${isKept(it) ? 'kept' : ''}`}
+      onClick={() => setCur(it.path)}
+      title={`${basename(it.path)} · drag to the green box to keep, out of it to delete`}
+    >
+      <img src={api.fileUrl(it.path)} loading="lazy" decoding="async" draggable={false} />
+      {it.best && <span className="badge ok best">Best</span>}
+      {selected.has(it.path) && <span className="badge del">Delete</span>}
+      {(accepted.has(it.path) || g.items.length === 1) && <Tick title="Accepted" />}
+      <span className="pct">{Math.round(it.similarity * 100)}%</span>
+    </button>
+  );
   const m = meta[item.path];
   const bm = best && meta[best.path];
   const name = basename(item.path);
@@ -173,40 +219,35 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
       </div>
 
       <div className="dup-stage">
-        <div className="dup-strip" ref={stripRef}>
-          {g.items.map((it, n) => (
-            <button
-              key={it.path}
-              className={`dup-strip-item ${n === ii ? 'active' : ''} ${selected.has(it.path) ? 'marked' : ''}`}
-              onClick={() => setIi(n)}
-              title={basename(it.path)}
-            >
-              <img src={api.fileUrl(it.path)} loading="lazy" decoding="async" />
-              {it.best && <span className="badge ok best">Best</span>}
-              {selected.has(it.path) && <span className="badge del">Delete</span>}
-              {(accepted.has(it.path) || g.items.length === 1) && <Tick title="Accepted" />}
-              <span className="pct">{Math.round(it.similarity * 100)}%</span>
+        <div className="dup-row">
+          <button className="nav" onClick={() => step(-1)} disabled={gi === 0 && pos === 0} title="Previous photo (←)">‹ Prev</button>
+          <div className="dup-strip" ref={stripRef}>
+            <div className={`dup-keep ${dragOver === 'keep' ? 'over' : ''}`} {...dropZone('keep')}>
+              <span className="zone-label">Keep</span>
+              {kept.map(renderTile)}
+              {kept.length === 0 && <span className="zone-empty small">Nothing kept. Drag a photo here</span>}
+            </div>
+            <div className={`dup-rest ${dragOver === 'rest' ? 'over' : ''}`} {...dropZone('rest')}>
+              {rest.map(renderTile)}
+              {rest.length === 0 && g.items.length > 1 && <span className="zone-empty small muted">Drag here to delete</span>}
+            </div>
+          </div>
+          <div className="dup-row-actions">
+            <button className={selected.has(item.path) ? 'danger' : ''} onClick={markDelete} disabled={g.items.length === 1} title="Mark for delete (Space)">
+              {selected.has(item.path) ? 'Undo delete' : 'Delete'}
             </button>
-          ))}
+            <button className="accept" onClick={accept} disabled={g.items.length === 1} title="Keep this photo and go to next (Enter)">
+              {accepted.has(item.path) ? 'Accepted ✓' : 'Accept'}
+            </button>
+          </div>
+          <button className="nav primary" onClick={() => step(1)} disabled={gi === groups.length - 1 && pos === order.length - 1} title="Next photo (→)">Next ›</button>
         </div>
         <div className={`dup-viewer ${selected.has(item.path) ? 'marked' : ''}`} onWheel={onWheel}>
           <img key={item.path} src={api.fileUrl(item.path)} decoding="async" />
           {(accepted.has(item.path) || g.items.length === 1) && <Tick title="Accepted" />}
           <div className="dup-viewer-hud small">
-            {ii + 1} / {g.items.length} · scroll or ← → to move · Enter accept · Space delete
+            {pos + 1} / {order.length} · scroll or ← → to move · Enter accept · Space delete · drag tiles into the green box to keep
           </div>
-        </div>
-        <div className="dup-actions">
-          <button onClick={() => step(-1)} disabled={gi === 0 && ii === 0}>‹ Previous</button>
-          <span className="grow" />
-          <button className={selected.has(item.path) ? 'danger' : ''} onClick={markDelete}>
-            {selected.has(item.path) ? 'Marked for delete' : 'Mark for delete'}
-          </button>
-          <button className="accept" onClick={accept} disabled={g.items.length === 1}>
-            {accepted.has(item.path) ? 'Accepted ✓' : 'Accept'}
-          </button>
-          <span className="grow" />
-          <button className="primary" onClick={() => step(1)} disabled={gi === groups.length - 1 && ii === g.items.length - 1}>Next ›</button>
         </div>
       </div>
 
