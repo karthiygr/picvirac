@@ -1,6 +1,6 @@
 import { app } from 'electron';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 const SUBDIRS = ['models', 'cache'];
 
@@ -37,6 +37,12 @@ function ensure(dir: string) {
 
 export function writeDataDir(dir: string, previous: string | null, moveExisting: boolean): string {
   const target = resolve(dir);
+  if (moveExisting && previous) {
+    const rel = relative(resolve(previous), target);
+    if (SUBDIRS.some((s) => rel === s || rel.startsWith(s + sep))) {
+      throw new Error(`The new data folder cannot be inside the current one's "${rel.split(sep)[0]}" folder`);
+    }
+  }
   ensure(target);
   if (moveExisting && previous && resolve(previous) !== target) {
     for (const s of SUBDIRS) {
