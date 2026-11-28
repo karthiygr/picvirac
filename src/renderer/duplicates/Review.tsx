@@ -16,10 +16,12 @@ export interface ReviewItem {
 export interface ReviewGroup {
   kind: MatchKind;
   items: ReviewItem[];
+  cleaned?: boolean;
 }
 
 const KIND_LABEL: Record<MatchKind, string> = { exact: 'Exact copies', near: 'Near duplicates', similar: 'Similar photos' };
 const WHEEL_STEP_MS = 180;
+type Zone = 'keep' | 'rest' | 'del';
 
 function Tick({ title }: { title?: string }) {
   return (
@@ -42,7 +44,7 @@ interface Props {
 export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   const [gi, setGi] = useState(0);
   const [cur, setCur] = useState<string | undefined>();
-  const [dragOver, setDragOver] = useState<'keep' | 'rest' | null>(null);
+  const [dragOver, setDragOver] = useState<Zone | null>(null);
   const [meta, setMeta] = useState<Record<string, PhotoMeta>>({});
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [propsOpen, setPropsOpen] = useState(true);
@@ -52,12 +54,18 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
 
   const g = groups[Math.min(gi, groups.length - 1)];
   const isKept = (it: ReviewItem) => !selected.has(it.path) && (it.best || accepted.has(it.path));
-  const orderOf = (grp: ReviewGroup) => [...grp.items.filter(isKept), ...grp.items.filter((i) => !isKept(i))];
+  const isUndecided = (it: ReviewItem) => !isKept(it) && !selected.has(it.path);
+  const orderOf = (grp: ReviewGroup) => [
+    ...grp.items.filter(isKept),
+    ...grp.items.filter(isUndecided),
+    ...grp.items.filter((i) => selected.has(i.path)),
+  ];
   const order = g ? orderOf(g) : [];
   const item = order.find((i) => i.path === cur) ?? order[0];
   const pos = item ? order.indexOf(item) : 0;
   const kept = order.filter(isKept);
-  const rest = order.filter((i) => !isKept(i));
+  const rest = order.filter(isUndecided);
+  const doomed = order.filter((i) => selected.has(i.path));
   const best = g?.items.find((i) => i.best) ?? g?.items[0];
 
   useEffect(() => {
@@ -111,7 +119,15 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
     });
     if (!selected.has(path)) toggle(path);
   };
-  const dropZone = (zone: 'keep' | 'rest') => ({
+  const undecide = (path: string) => {
+    setAccepted((s) => {
+      const n = new Set(s);
+      n.delete(path);
+      return n;
+    });
+    if (selected.has(path)) toggle(path);
+  };
+  const dropZone = (zone: Zone) => ({
     onDragOver: (e: React.DragEvent) => {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
@@ -124,12 +140,13 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
       const path = e.dataTransfer.getData('text/plain');
       if (!g?.items.some((i) => i.path === path)) return;
       if (zone === 'keep') keep(path);
-      else discard(path);
+      else if (zone === 'del') discard(path);
+      else undecide(path);
       setCur(path);
     },
   });
 
-  const resolved = (grp: ReviewGroup) => grp.items.length === 1 || grp.items.every((i) => i.best || accepted.has(i.path) || selected.has(i.path));
+  const resolved = (grp: ReviewGroup) => !!grp.cleaned && !grp.items.some((i) => selected.has(i.path));
   const accept = () => {
     if (!item) return;
     keep(item.path);
@@ -175,14 +192,15 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
         e.dataTransfer.setData('text/plain', it.path);
         e.dataTransfer.effectAllowed = 'move';
       }}
+      onDragEnd={() => setDragOver(null)}
       className={`dup-strip-item ${it.path === item.path ? 'active' : ''} ${selected.has(it.path) ? 'marked' : ''} ${isKept(it) ? 'kept' : ''}`}
       onClick={() => setCur(it.path)}
-      title={`${basename(it.path)} · drag to the green box to keep, out of it to delete`}
+      title={`${basename(it.path)} · drag to the green box to keep or the red box to delete`}
     >
       <img src={api.fileUrl(it.path)} loading="lazy" decoding="async" draggable={false} />
       {it.best && <span className="badge ok best">Best</span>}
       {selected.has(it.path) && <span className="badge del">Delete</span>}
-      {(accepted.has(it.path) || g.items.length === 1) && <Tick title="Accepted" />}
+      {resolved(g) && <Tick title="Duplicates removed" />}
       <span className="pct">{Math.round(it.similarity * 100)}%</span>
     </button>
   );
@@ -212,7 +230,7 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
                   {grp.items.length === 1 ? 'Duplicates removed' : `${grp.items.length} photos${marked ? ` · ${marked} to delete` : ''}`}
                 </span>
               </span>
-              {resolved(grp) && <Tick title={grp.items.length === 1 ? 'Only one photo left' : 'All photos reviewed'} />}
+              {resolved(grp) && <Tick title="Duplicates removed" />}
             </button>
           );
         })}
@@ -227,10 +245,19 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
               {kept.map(renderTile)}
               {kept.length === 0 && <span className="zone-empty small">Nothing kept. Drag a photo here</span>}
             </div>
-            <div className={`dup-rest ${dragOver === 'rest' ? 'over' : ''}`} {...dropZone('rest')}>
-              {rest.map(renderTile)}
-              {rest.length === 0 && g.items.length > 1 && <span className="zone-empty small muted">Drag here to delete</span>}
-            </div>
+            {rest.length > 0 && (
+              <div className={`dup-rest ${dragOver === 'rest' ? 'over' : ''}`} {...dropZone('rest')}>
+                <span className="zone-label">Undecided</span>
+                {rest.map(renderTile)}
+              </div>
+            )}
+            {(g.items.length > 1 || doomed.length > 0) && (
+              <div className={`dup-del ${dragOver === 'del' ? 'over' : ''}`} {...dropZone('del')}>
+                <span className="zone-label">Delete{doomed.length ? ` (${doomed.length})` : ''}</span>
+                {doomed.map(renderTile)}
+                {doomed.length === 0 && <span className="zone-empty small">Drag here to delete</span>}
+              </div>
+            )}
           </div>
           <div className="dup-row-actions">
             <button className={selected.has(item.path) ? 'danger' : ''} onClick={markDelete} disabled={g.items.length === 1} title="Mark for delete (Space)">
@@ -244,9 +271,9 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
         </div>
         <div className={`dup-viewer ${selected.has(item.path) ? 'marked' : ''}`} onWheel={onWheel}>
           <img key={item.path} src={api.fileUrl(item.path)} decoding="async" />
-          {(accepted.has(item.path) || g.items.length === 1) && <Tick title="Accepted" />}
+          {resolved(g) && <Tick title="Duplicates removed" />}
           <div className="dup-viewer-hud small">
-            {pos + 1} / {order.length} · scroll or ← → to move · Enter accept · Space delete · drag tiles into the green box to keep
+            {pos + 1} / {order.length} · scroll or ← → to move · Enter accept · Space delete · drag tiles between Keep and Delete
           </div>
         </div>
       </div>

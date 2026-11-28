@@ -31,6 +31,8 @@ interface Item extends ScannedFile {
 interface ResultGroup {
   kind: MatchKind;
   items: (Item & { similarity: number; best: boolean })[];
+  /** Set once some of the group's duplicates were moved to Trash. */
+  cleaned?: boolean;
 }
 
 const CACHE = 'analysis-v1';
@@ -209,7 +211,10 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
       (gs ?? [])
         .map((g) => {
           const items = g.items.filter((i) => !removed.has(i.path));
-          return { ...g, items: items.length === 1 ? [{ ...items[0], best: true, similarity: 1 }] : items };
+          if (items.length === g.items.length) return g;
+          if (items.length === 1) return { ...g, cleaned: true, items: [{ ...items[0], best: true, similarity: 1 }] };
+          if (items.length && !items.some((i) => i.best)) items[0] = { ...items[0], best: true };
+          return { ...g, cleaned: true, items };
         })
         .filter((g) => g.items.length > 0),
     );
