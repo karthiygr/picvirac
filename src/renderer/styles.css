@@ -168,7 +168,7 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .dup-row { display: flex; gap: 8px; align-items: stretch; flex: none; }
 .dup-row > .nav { flex: none; padding: 0 14px; font-size: 14px; }
 .dup-row-actions { display: flex; flex-direction: column; gap: 6px; justify-content: center; flex: none; }
-.dup-row-actions button { padding: 7px 14px; }
+.dup-row-actions button { padding: 9px 18px; min-width: 150px; font-weight: 600; }
 .dup-strip { flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; align-items: stretch; }
 .dup-keep, .dup-rest, .dup-del { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 10px; flex: none; min-height: 96px; }
 .dup-keep { position: relative; border: 3px solid #22c55e; background: #22c55e14; padding-top: 18px; min-width: 130px; }

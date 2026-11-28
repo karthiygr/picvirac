@@ -37,11 +37,13 @@ interface Props {
   groups: ReviewGroup[];
   selected: Set<string>;
   toggle: (path: string) => void;
+  onAccept: (groupIndex: number) => Promise<void>;
   onOpen: (path: string) => void;
   onInspect: (path: string) => void;
 }
 
-export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
+export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }: Props) {
+  const [busy, setBusy] = useState(false);
   const [gi, setGi] = useState(0);
   const [cur, setCur] = useState<string | undefined>();
   const [dragOver, setDragOver] = useState<Zone | null>(null);
@@ -147,14 +149,20 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   });
 
   const resolved = (grp: ReviewGroup) => !!grp.cleaned && !grp.items.some((i) => selected.has(i.path));
-  const accept = () => {
-    if (!item) return;
-    keep(item.path);
-    step(1);
+  const accept = async () => {
+    if (!g || busy || resolved(g)) return;
+    if (kept.length === 0 && !window.confirm('Nothing is in the Keep box. Move every photo in this group to the Trash?')) return;
+    setBusy(true);
+    try {
+      await onAccept(gi);
+    } finally {
+      setBusy(false);
+    }
+    if (kept.length > 0 && gi < groups.length - 1) selectGroup(gi + 1);
   };
   const markDelete = () => {
-    if (!item) return;
-    if (selected.has(item.path)) toggle(item.path);
+    if (!item || !g || resolved(g)) return;
+    if (selected.has(item.path)) keep(item.path);
     else discard(item.path);
   };
 
@@ -238,7 +246,6 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
 
       <div className="dup-stage">
         <div className="dup-row">
-          <button className="nav" onClick={() => step(-1)} disabled={gi === 0 && pos === 0} title="Previous photo (←)">‹ Prev</button>
           <div className="dup-strip" ref={stripRef}>
             <div className={`dup-keep ${dragOver === 'keep' ? 'over' : ''}`} {...dropZone('keep')}>
               <span className="zone-label">Keep</span>
@@ -260,20 +267,29 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
             )}
           </div>
           <div className="dup-row-actions">
-            <button className={selected.has(item.path) ? 'danger' : ''} onClick={markDelete} disabled={g.items.length === 1} title="Mark for delete (Space)">
-              {selected.has(item.path) ? 'Undo delete' : 'Delete'}
+            <button
+              className="accept"
+              onClick={accept}
+              disabled={busy || resolved(g)}
+              title="Move the photos in the red box to Trash and keep the green ones (Enter)"
+            >
+              {resolved(g) ? 'Done ✓' : busy ? 'Moving…' : doomed.length ? `Accept · trash ${doomed.length}` : 'Accept · keep all'}
             </button>
-            <button className="accept" onClick={accept} disabled={g.items.length === 1} title="Keep this photo and go to next (Enter)">
-              {accepted.has(item.path) ? 'Accepted ✓' : 'Accept'}
+            <button
+              className={selected.has(item.path) ? '' : 'danger'}
+              onClick={markDelete}
+              disabled={busy || resolved(g) || g.items.length === 1}
+              title="Move this photo to the red box, or back to Keep (Space)"
+            >
+              {selected.has(item.path) ? 'Restore' : 'Delete'}
             </button>
           </div>
-          <button className="nav primary" onClick={() => step(1)} disabled={gi === groups.length - 1 && pos === order.length - 1} title="Next photo (→)">Next ›</button>
         </div>
         <div className={`dup-viewer ${selected.has(item.path) ? 'marked' : ''}`} onWheel={onWheel}>
           <img key={item.path} src={api.fileUrl(item.path)} decoding="async" />
           {resolved(g) && <Tick title="Duplicates removed" />}
           <div className="dup-viewer-hud small">
-            {pos + 1} / {order.length} · scroll or ← → to move · Enter accept · Space delete · drag tiles between Keep and Delete
+            {pos + 1} / {order.length} · scroll or ← → to move · Space delete/restore · Enter accept · drag tiles between Keep and Delete
           </div>
         </div>
       </div>

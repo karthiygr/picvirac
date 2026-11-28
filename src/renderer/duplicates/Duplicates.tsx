@@ -204,21 +204,31 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
 
   const trash = async () => {
     if (!selected.size || !window.confirm(`Move ${selected.size} photo(s) to the Trash?`)) return;
-    const res = await api.trash([...selected]);
+    await trashPaths([...selected]);
+  };
+
+  /** Trashes the group's photos marked for delete and keeps the rest. */
+  const acceptGroup = async (n: number) => {
+    const g = groups?.[n];
+    if (g) await trashPaths(g.items.filter((i) => selected.has(i.path)).map((i) => i.path), n);
+  };
+
+  const trashPaths = async (paths: string[], cleanIdx?: number) => {
+    const res = paths.length ? await api.trash(paths) : [];
     const removed = new Set(res.filter((r) => r.ok).map((r) => r.path));
     const failed = res.filter((r) => !r.ok);
     setGroups((gs) =>
       (gs ?? [])
-        .map((g) => {
+        .map((g, n) => {
           const items = g.items.filter((i) => !removed.has(i.path));
-          if (items.length === g.items.length) return g;
+          if (items.length === g.items.length) return n === cleanIdx ? { ...g, cleaned: true } : g;
           if (items.length === 1) return { ...g, cleaned: true, items: [{ ...items[0], best: true, similarity: 1 }] };
           if (items.length && !items.some((i) => i.best)) items[0] = { ...items[0], best: true };
           return { ...g, cleaned: true, items };
         })
         .filter((g) => g.items.length > 0),
     );
-    setSelected(new Set([...selected].filter((p) => !removed.has(p))));
+    setSelected((sel) => new Set([...sel].filter((p) => !removed.has(p))));
     if (failed.length) setError(`${failed.length} file(s) could not be moved to Trash`);
   };
 
@@ -260,7 +270,7 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
             <button className="danger" disabled={!selected.size} onClick={trash}>Move selected to Trash</button>
           </div>
           {!groups.length && <div className="info">No duplicates found.</div>}
-          {groups.length > 0 && <Review groups={groups} selected={selected} toggle={toggle} onOpen={onOpen} onInspect={onInspect} />}
+          {groups.length > 0 && <Review groups={groups} selected={selected} toggle={toggle} onAccept={acceptGroup} onOpen={onOpen} onInspect={onInspect} />}
         </>
       )}
       {!groups && !progress && (
