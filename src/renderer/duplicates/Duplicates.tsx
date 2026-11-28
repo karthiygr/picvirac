@@ -205,7 +205,14 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
     const res = await api.trash([...selected]);
     const removed = new Set(res.filter((r) => r.ok).map((r) => r.path));
     const failed = res.filter((r) => !r.ok);
-    setGroups((gs) => (gs ?? []).map((g) => ({ ...g, items: g.items.filter((i) => !removed.has(i.path)) })).filter((g) => g.items.length > 1));
+    setGroups((gs) =>
+      (gs ?? [])
+        .map((g) => {
+          const items = g.items.filter((i) => !removed.has(i.path));
+          return { ...g, items: items.length === 1 ? [{ ...items[0], best: true, similarity: 1 }] : items };
+        })
+        .filter((g) => g.items.length > 0),
+    );
     setSelected(new Set([...selected].filter((p) => !removed.has(p))));
     if (failed.length) setError(`${failed.length} file(s) could not be moved to Trash`);
   };

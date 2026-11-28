@@ -21,6 +21,16 @@ export interface ReviewGroup {
 const KIND_LABEL: Record<MatchKind, string> = { exact: 'Exact copies', near: 'Near duplicates', similar: 'Similar photos' };
 const WHEEL_STEP_MS = 180;
 
+function Tick({ title }: { title?: string }) {
+  return (
+    <svg className="tick" viewBox="0 0 24 24" aria-label={title ?? 'Done'}>
+      {title && <title>{title}</title>}
+      <circle cx="12" cy="12" r="11" />
+      <path d="M6.5 12.5l3.5 3.5 7.5-8" />
+    </svg>
+  );
+}
+
 interface Props {
   groups: ReviewGroup[];
   selected: Set<string>;
@@ -33,6 +43,8 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   const [gi, setGi] = useState(0);
   const [ii, setIi] = useState(0);
   const [meta, setMeta] = useState<Record<string, PhotoMeta>>({});
+  const [accepted, setAccepted] = useState<Set<string>>(new Set());
+  const [propsOpen, setPropsOpen] = useState(true);
   const lastWheel = useRef(0);
   const stripRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -83,6 +95,25 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
     }
   };
 
+  const resolved = (grp: ReviewGroup) => grp.items.length === 1 || grp.items.every((i) => accepted.has(i.path) || selected.has(i.path));
+  const accept = () => {
+    if (!item) return;
+    if (selected.has(item.path)) toggle(item.path);
+    setAccepted((s) => new Set(s).add(item.path));
+    step(1);
+  };
+  const markDelete = () => {
+    if (!item) return;
+    if (!selected.has(item.path)) {
+      setAccepted((s) => {
+        const n = new Set(s);
+        n.delete(item.path);
+        return n;
+      });
+    }
+    toggle(item.path);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -91,7 +122,9 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowDown') selectGroup(gi + 1);
       else if (e.key === 'ArrowUp') selectGroup(gi - 1);
-      else if ((e.key === 'Delete' || e.key === ' ') && item) toggle(item.path);
+      else if (e.key === 'Delete' || e.key === ' ') markDelete();
+      else if (e.key === 'Enter' || e.key.toLowerCase() === 'a') accept();
+      else if (e.key.toLowerCase() === 'n') step(1);
       else return;
       e.preventDefault();
     };
@@ -119,7 +152,7 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
   const dateBest = bm && formatMetaDate(bm);
 
   return (
-    <div className="dup-review">
+    <div className={`dup-review ${propsOpen ? '' : 'props-collapsed'}`}>
       <div className="dup-groups" ref={listRef}>
         {groups.map((grp, n) => {
           const b = grp.items.find((i) => i.best) ?? grp.items[0];
@@ -127,10 +160,13 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
           return (
             <button key={n} className={`dup-group-item ${n === gi ? 'active' : ''}`} onClick={() => selectGroup(n)}>
               <img src={api.fileUrl(b.path)} loading="lazy" decoding="async" />
-              <span className="col">
+              <span className="col grow">
                 <span className={`badge ${grp.kind}`}>{KIND_LABEL[grp.kind]}</span>
-                <span className="small muted">{grp.items.length} photos{marked ? ` · ${marked} to delete` : ''}</span>
+                <span className="small muted">
+                  {grp.items.length === 1 ? 'Duplicates removed' : `${grp.items.length} photos${marked ? ` · ${marked} to delete` : ''}`}
+                </span>
               </span>
+              {resolved(grp) && <Tick title={grp.items.length === 1 ? 'Only one photo left' : 'All photos reviewed'} />}
             </button>
           );
         })}
@@ -148,19 +184,43 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
               <img src={api.fileUrl(it.path)} loading="lazy" decoding="async" />
               {it.best && <span className="badge ok best">Best</span>}
               {selected.has(it.path) && <span className="badge del">Delete</span>}
+              {(accepted.has(it.path) || g.items.length === 1) && <Tick title="Accepted" />}
               <span className="pct">{Math.round(it.similarity * 100)}%</span>
             </button>
           ))}
         </div>
         <div className={`dup-viewer ${selected.has(item.path) ? 'marked' : ''}`} onWheel={onWheel}>
           <img key={item.path} src={api.fileUrl(item.path)} decoding="async" />
+          {(accepted.has(item.path) || g.items.length === 1) && <Tick title="Accepted" />}
           <div className="dup-viewer-hud small">
-            {ii + 1} / {g.items.length} · scroll or ← → for next photo · ↑ ↓ for next group
+            {ii + 1} / {g.items.length} · scroll or ← → to move · Enter accept · Space delete
           </div>
+        </div>
+        <div className="dup-actions">
+          <button onClick={() => step(-1)} disabled={gi === 0 && ii === 0}>‹ Previous</button>
+          <span className="grow" />
+          <button className={selected.has(item.path) ? 'danger' : ''} onClick={markDelete}>
+            {selected.has(item.path) ? 'Marked for delete' : 'Mark for delete'}
+          </button>
+          <button className="accept" onClick={accept} disabled={g.items.length === 1}>
+            {accepted.has(item.path) ? 'Accepted ✓' : 'Accept'}
+          </button>
+          <span className="grow" />
+          <button className="primary" onClick={() => step(1)} disabled={gi === groups.length - 1 && ii === g.items.length - 1}>Next ›</button>
         </div>
       </div>
 
+      {!propsOpen ? (
+        <aside className="dup-props collapsed">
+          <button className="icon" title="Show photo details" onClick={() => setPropsOpen(true)}>‹</button>
+          <span className="vertical small muted">Details</span>
+        </aside>
+      ) : (
       <aside className="dup-props">
+        <div className="row small muted props-head">
+          <span className="grow">Details</span>
+          <button className="icon tiny" title="Hide details" onClick={() => setPropsOpen(false)}>Hide ›</button>
+        </div>
         <div className="dup-props-title" title={item.path}>
           {photoTitle(name, m)}
           {item.best && <span className="badge ok">Best</span>}
@@ -205,17 +265,13 @@ export function Review({ groups, selected, toggle, onOpen, onInspect }: Props) {
           </tbody>
         </table>
         <p className="small muted">Highlighted rows differ from the Best photo.</p>
-        <div className="col gap">
-          <button className={selected.has(item.path) ? 'danger' : ''} onClick={() => toggle(item.path)}>
-            {selected.has(item.path) ? 'Marked for delete (click to keep)' : 'Mark for delete'}
-          </button>
-          <div className="row wrap">
-            <button className="grow" onClick={() => onOpen(item.path)}>Edit</button>
-            <button className="grow" onClick={() => onInspect(item.path)}>All properties</button>
-            <button className="grow" onClick={() => api.reveal(item.path)}>Show in folder</button>
-          </div>
+        <div className="row wrap">
+          <button className="grow" onClick={() => onOpen(item.path)}>Edit</button>
+          <button className="grow" onClick={() => onInspect(item.path)}>All properties</button>
+          <button className="grow" onClick={() => api.reveal(item.path)}>Show in folder</button>
         </div>
       </aside>
+      )}
     </div>
   );
 }
