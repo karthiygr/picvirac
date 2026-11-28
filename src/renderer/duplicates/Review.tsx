@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MatchKind } from '../ai/protocol';
 import { api, basename, formatBytes } from '../api';
+import { ZoomViewer } from './ZoomViewer';
 import { DATE_SOURCE_LABEL, cameraLabel, formatMetaDate, isHashLikeName, photoTitle, readPhotoMeta, shortName, type PhotoMeta } from './photoMeta';
 
 export interface ReviewItem {
@@ -20,7 +21,6 @@ export interface ReviewGroup {
 }
 
 const KIND_LABEL: Record<MatchKind, string> = { exact: 'Exact copies', near: 'Near duplicates', similar: 'Similar photos' };
-const WHEEL_STEP_MS = 180;
 type Zone = 'keep' | 'rest' | 'del';
 
 function Tick({ title }: { title?: string }) {
@@ -50,7 +50,6 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
   const [meta, setMeta] = useState<Record<string, PhotoMeta>>({});
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [propsOpen, setPropsOpen] = useState(true);
-  const lastWheel = useRef(0);
   const stripRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -184,12 +183,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const onWheel = (e: React.WheelEvent) => {
-    const now = performance.now();
-    if (now - lastWheel.current < WHEEL_STEP_MS || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4) return;
-    lastWheel.current = now;
-    step(e.deltaY + e.deltaX > 0 ? 1 : -1);
-  };
+
 
   if (!g || !item) return null;
   const renderTile = (it: ReviewItem) => (
@@ -285,13 +279,12 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
             </button>
           </div>
         </div>
-        <div className={`dup-viewer ${selected.has(item.path) ? 'marked' : ''}`} onWheel={onWheel}>
-          <img key={item.path} src={api.fileUrl(item.path)} decoding="async" />
+        <ZoomViewer key={item.path} src={api.fileUrl(item.path)} className={selected.has(item.path) ? 'marked' : ''} onStep={step}>
           {resolved(g) && <Tick title="Duplicates removed" />}
           <div className="dup-viewer-hud small">
-            {pos + 1} / {order.length} · scroll or ← → to move · Space delete/restore · Enter accept · drag tiles between Keep and Delete
+            {pos + 1} / {order.length} · scroll or ← → to move · pinch, Ctrl+scroll or double-click to zoom · Space delete · Enter accept
           </div>
-        </div>
+        </ZoomViewer>
       </div>
 
       {!propsOpen ? (

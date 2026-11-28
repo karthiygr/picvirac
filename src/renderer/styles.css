@@ -194,7 +194,13 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .dup-strip-item .pct { position: absolute; bottom: 3px; right: 5px; font-size: 11px; background: #000a; padding: 0 4px; border-radius: 4px; }
 .dup-viewer { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #0b0c0f; border-radius: 8px; overflow: hidden; border: 2px solid transparent; }
 .dup-viewer.marked { border: 3px solid var(--danger); }
-.dup-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.dup-viewer img { width: 100%; height: 100%; object-fit: contain; transform-origin: center center; will-change: transform; user-select: none; }
+.zoom-viewer { touch-action: none; cursor: zoom-in; }
+.zoom-viewer.zoomed { cursor: grab; }
+.zoom-viewer.dragging { cursor: grabbing; }
+.zoom-controls { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 4px; background: #000b; padding: 4px; border-radius: 8px; cursor: default; }
+.zoom-controls button { min-width: 30px; padding: 3px 8px; }
+.zoom-pct { min-width: 44px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dup-viewer-hud { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000b; padding: 3px 10px; border-radius: 10px; color: var(--muted); white-space: nowrap; }
 .dup-props { overflow-y: auto; overflow-x: hidden; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
 .dup-props-title { font-weight: 600; font-size: 15px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; word-break: break-word; }
