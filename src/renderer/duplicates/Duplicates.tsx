@@ -36,6 +36,8 @@ interface ResultGroup {
 }
 
 const CACHE = 'analysis-v1';
+/** Bulk "Move selected to Trash" button; hidden in favour of per-group Accept. */
+const SHOW_BULK_TRASH = false;
 const SENSITIVITY = {
   strict: { maxHamming: 4, minCosine: 0.96, label: 'Strict' },
   balanced: { maxHamming: 8, minCosine: 0.93, label: 'Balanced' },
@@ -267,7 +269,9 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
             <span>{scanned} photos scanned · {groups.length} groups · {dupCount} possible duplicates</span>
             <span className="grow" />
             <span>{selected.size} selected ({formatBytes(selectedBytes)})</span>
-            <button className="danger" disabled={!selected.size} onClick={trash}>Move selected to Trash</button>
+            {SHOW_BULK_TRASH && (
+              <button className="danger" disabled={!selected.size} onClick={trash}>Move selected to Trash</button>
+            )}
           </div>
           {!groups.length && <div className="info">No duplicates found.</div>}
           {groups.length > 0 && <Review groups={groups} selected={selected} toggle={toggle} onAccept={acceptGroup} onOpen={onOpen} onInspect={onInspect} />}

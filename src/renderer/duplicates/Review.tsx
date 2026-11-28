@@ -51,6 +51,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [propsOpen, setPropsOpen] = useState(true);
   const stripRef = useRef<HTMLDivElement>(null);
+  const lastWheel = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
 
   const g = groups[Math.min(gi, groups.length - 1)];
@@ -239,7 +240,15 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
       </div>
 
       <div className="dup-stage">
-        <div className="dup-row">
+        <div
+          className="dup-row"
+          onWheel={(e) => {
+            const now = performance.now();
+            if (now - lastWheel.current < 180 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4 || e.ctrlKey) return;
+            lastWheel.current = now;
+            step(e.deltaY + e.deltaX > 0 ? 1 : -1);
+          }}
+        >
           <div className="dup-strip" ref={stripRef}>
             <div className={`dup-keep ${dragOver === 'keep' ? 'over' : ''}`} {...dropZone('keep')}>
               <span className="zone-label">Keep</span>
@@ -279,10 +288,10 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
             </button>
           </div>
         </div>
-        <ZoomViewer key={item.path} src={api.fileUrl(item.path)} className={selected.has(item.path) ? 'marked' : ''} onStep={step}>
+        <ZoomViewer key={item.path} src={api.fileUrl(item.path)} className={selected.has(item.path) ? 'marked' : ''}>
           {resolved(g) && <Tick title="Duplicates removed" />}
           <div className="dup-viewer-hud small">
-            {pos + 1} / {order.length} · scroll or ← → to move · pinch, Ctrl+scroll or double-click to zoom · Space delete · Enter accept
+            {pos + 1} / {order.length} · scroll/pinch to zoom · drag to pan · ← → or scroll over the tiles for next photo · Space delete · Enter accept
           </div>
         </ZoomViewer>
       </div>

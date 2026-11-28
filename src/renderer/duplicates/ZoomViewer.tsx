@@ -3,8 +3,6 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 interface Props {
   src: string;
   className?: string;
-  /** Called with +1/-1 when the user scrolls while the photo is at fit size. */
-  onStep: (dir: number) => void;
   children?: ReactNode;
 }
 
@@ -16,21 +14,17 @@ interface View {
 
 const FIT: View = { s: 1, x: 0, y: 0 };
 const MIN_MAX_SCALE = 8;
-const STEP_MS = 180;
 
 /**
- * Large photo display with zoom (pinch, Ctrl+wheel, double-click, buttons, + / - / 0 keys) and drag-to-pan.
+ * Large photo display with zoom (wheel/pinch, double-click, buttons, + / - / 0 keys) and drag-to-pan.
  * Scale 1 means "fit to the box"; the transform origin is the image centre.
  */
-export function ZoomViewer({ src, className, onStep, children }: Props) {
+export function ZoomViewer({ src, className, children }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [view, setView] = useState<View>(FIT);
   const viewRef = useRef(view);
   viewRef.current = view;
-  const stepRef = useRef(onStep);
-  stepRef.current = onStep;
-  const lastStep = useRef(0);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; view: View } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -81,18 +75,10 @@ export function ZoomViewer({ src, className, onStep, children }: Props) {
     if (!box) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const v = viewRef.current;
-      if (e.ctrlKey || e.metaKey) {
-        // Trackpad pinch sends small deltas; a mouse wheel notch is ~100, so cap each event at ~1.3x.
-        zoomTo(v.s * Math.exp(-Math.max(-25, Math.min(25, e.deltaY)) * 0.01), e.clientX, e.clientY);
-      } else if (v.s > 1) {
-        setView(clamp({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
-      } else {
-        const now = performance.now();
-        if (now - lastStep.current < STEP_MS || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4) return;
-        lastStep.current = now;
-        stepRef.current(e.deltaY + e.deltaX > 0 ? 1 : -1);
-      }
+      // Any wheel or pinch over the preview only zooms; it never changes the selected photo.
+      // Trackpad pinch sends small deltas; a mouse wheel notch is ~100, so cap each event at ~1.3x.
+      if (!e.deltaY) return;
+      zoomTo(viewRef.current.s * Math.exp(-Math.max(-25, Math.min(25, e.deltaY)) * 0.01), e.clientX, e.clientY);
     };
     box.addEventListener('wheel', onWheel, { passive: false });
     return () => box.removeEventListener('wheel', onWheel);
