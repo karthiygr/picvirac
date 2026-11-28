@@ -152,3 +152,40 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .table.compact td { padding: 3px 6px; word-break: break-word; }
 .table.compact td:first-child { color: var(--muted); width: 40%; }
 .settings section { margin-bottom: 24px; max-width: 900px; }
+
+/* Duplicate review */
+.page.duplicates.reviewing { display: flex; flex-direction: column; overflow: hidden; }
+.page.duplicates.reviewing .dup-summary { position: static; }
+.col { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.col.gap { gap: 8px; align-items: stretch; }
+.warn { color: #fbbf24; }
+.dup-review { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 1fr) minmax(0, 3fr) minmax(250px, 1fr); gap: 12px; margin-top: 12px; }
+.dup-groups { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.dup-group-item { display: flex; gap: 8px; align-items: center; text-align: left; padding: 6px; background: var(--panel); }
+.dup-group-item img { width: 52px; height: 52px; object-fit: cover; border-radius: 4px; background: #000; flex: none; }
+.dup-group-item.active { border-color: var(--accent); background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); }
+.dup-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); box-shadow: 0 0 0 4px #6366f133, 0 10px 40px #0008; }
+.dup-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; flex: none; }
+.dup-strip-item { position: relative; flex: none; width: 128px; height: 96px; padding: 0; border: 3px solid transparent; border-radius: 8px; overflow: hidden; background: #000; }
+.dup-strip-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dup-strip-item.active { border-color: var(--accent-2); box-shadow: 0 0 0 2px #818cf855; }
+.dup-strip-item.marked img { opacity: 0.55; }
+.dup-strip-item .best { position: absolute; top: 4px; left: 4px; }
+.dup-strip-item .del { position: absolute; top: 4px; right: 4px; background: var(--danger); border-color: var(--danger); }
+.dup-strip-item .pct { position: absolute; bottom: 3px; right: 5px; font-size: 11px; background: #000a; padding: 0 4px; border-radius: 4px; }
+.dup-viewer { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #0b0c0f; border-radius: 8px; overflow: hidden; border: 2px solid transparent; }
+.dup-viewer.marked { border-color: var(--danger); }
+.dup-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.dup-viewer-hud { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: #000b; padding: 3px 10px; border-radius: 10px; color: var(--muted); white-space: nowrap; }
+.dup-props { overflow-y: auto; overflow-x: hidden; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.dup-props-title { font-weight: 600; font-size: 15px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; word-break: break-word; }
+.dup-props-title .badge { flex: none; white-space: nowrap; }
+.props { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+.props th { text-align: left; color: var(--muted); font-weight: normal; vertical-align: top; padding: 6px 8px 6px 0; width: 84px; white-space: nowrap; }
+.props td { padding: 6px 0; word-break: break-word; }
+.props tr { border-bottom: 1px solid var(--border); }
+.props tr.diff td, .props tr.diff th { background: #78350f55; }
+.props tr.diff th { color: #fcd34d; }
+.path-cell { word-break: break-all; }
+button.tiny { padding: 1px 6px; font-size: 10px; margin-left: 6px; }
+@media (max-width: 1100px) { .dup-review { grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr); } .dup-groups { display: none; } }

@@ -4,8 +4,9 @@ import { AnalysisPool, ai } from '../ai/client';
 import { cosine } from '../ai/clip';
 import { hamming } from '../ai/imageHash';
 import type { MatchKind } from '../ai/protocol';
-import { api, basename, formatBytes } from '../api';
+import { api, formatBytes } from '../api';
 import { ensureDownloaded } from '../models';
+import { Review } from './Review';
 
 interface CacheEntry {
   size: number;
@@ -69,7 +70,6 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [scanned, setScanned] = useState(0);
-  const [limit, setLimit] = useState(60);
   const cancel = useRef(false);
 
   const pick = async () => {
@@ -82,7 +82,6 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
     cancel.current = false;
     setError(null);
     setGroups(null);
-    setLimit(60);
     let pool: AnalysisPool | null = null;
     try {
       setProgress({ phase: 'Listing photos', done: 0, total: 0 });
@@ -214,7 +213,7 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
   const dupCount = groups?.reduce((n, g) => n + g.items.length - 1, 0) ?? 0;
 
   return (
-    <div className="page duplicates">
+    <div className={`page duplicates ${groups?.length ? 'reviewing' : ''}`}>
       <div className="dup-controls">
         <button onClick={pick}>{folder ? 'Change folder…' : 'Choose folder…'}</button>
         <code className="path">{folder ?? 'No folder selected'}</code>
@@ -249,36 +248,7 @@ export function Duplicates({ onOpen, onInspect }: { onOpen: (p: string) => void;
             <button className="danger" disabled={!selected.size} onClick={trash}>Move selected to Trash</button>
           </div>
           {!groups.length && <div className="info">No duplicates found.</div>}
-          <div className="groups">
-            {groups.slice(0, limit).map((g, gi) => (
-              <div key={gi} className="group">
-                <div className="group-head">
-                  <span className={`badge ${g.kind}`}>{{ exact: 'Exact copies', near: 'Near duplicates', similar: 'Similar photos' }[g.kind]}</span>
-                  <span className="muted small">{g.items.length} photos</span>
-                </div>
-                <div className="thumbs">
-                  {g.items.map((i) => (
-                    <div key={i.path} className={`thumb ${selected.has(i.path) ? 'selected' : ''}`}>
-                      <img src={api.fileUrl(i.path)} loading="lazy" decoding="async" onClick={() => toggle(i.path)} />
-                      {i.best && <span className="badge ok best">Best</span>}
-                      <div className="meta">
-                        <div className="name" title={i.path}>{basename(i.path)}</div>
-                        <div className="muted small">{i.width}×{i.height} · {formatBytes(i.size)} · {Math.round(i.similarity * 100)}%</div>
-                        <div className="row">
-                          <label className="check small"><input type="checkbox" checked={selected.has(i.path)} onChange={() => toggle(i.path)} /> Delete</label>
-                          <span className="grow" />
-                          <button className="icon" title="Open in editor" onClick={() => onOpen(i.path)}>Edit</button>
-                          <button className="icon" title="Photo info" onClick={() => onInspect(i.path)}>Info</button>
-                          <button className="icon" title="Show in folder" onClick={() => api.reveal(i.path)}>Show</button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          {groups.length > limit && <button onClick={() => setLimit(limit + 60)}>Show more groups</button>}
+          {groups.length > 0 && <Review groups={groups} selected={selected} toggle={toggle} onOpen={onOpen} onInspect={onInspect} />}
         </>
       )}
       {!groups && !progress && (
