@@ -88,6 +88,8 @@ async function doDownload(dataDir: string, id: ModelId, onProgress: (p: Download
   const total = Number(res.headers.get('content-length')) || m.bytes;
   const hash = createHash('sha256');
   const out = createWriteStream(part);
+  let writeError: Error | null = null;
+  out.on('error', (e) => (writeError = e));
   let received = 0;
   let lastEmit = 0;
   const reader = res.body.getReader();
@@ -97,15 +99,27 @@ async function doDownload(dataDir: string, id: ModelId, onProgress: (p: Download
       if (done) break;
       hash.update(value);
       received += value.byteLength;
-      if (!out.write(value)) await new Promise<void>((r) => out.once('drain', () => r()));
+      if (writeError) throw writeError;
+      if (!out.write(value)) {
+        await new Promise<void>((r, j) => {
+          const fail = (e: Error) => { out.off('drain', ok); j(e); };
+          const ok = () => { out.off('error', fail); r(); };
+          out.once('drain', ok);
+          out.once('error', fail);
+        });
+      }
       const now = Date.now();
       if (now - lastEmit > 100) {
         lastEmit = now;
         onProgress({ id, received, total });
       }
     }
-    await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
+    await new Promise<void>((resolve, reject) => {
+      out.once('error', reject);
+      out.end(() => (writeError ? reject(writeError) : resolve()));
+    });
   } catch (e) {
+    void reader.cancel().catch(() => {});
     out.destroy();
     rmSync(part, { force: true });
     throw e;
