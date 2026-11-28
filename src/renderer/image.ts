@@ -24,13 +24,46 @@ export function isJpeg(bytes: Uint8Array): boolean {
   return bytes[0] === 0xff && bytes[1] === 0xd8;
 }
 
-/** Returns a JPEG copy without GPS data (or without any metadata when `all`). */
+const XMP_HEADERS = ['http://ns.adobe.com/xap/1.0/', 'http://ns.adobe.com/xmp/extension/'];
+
+/** Removes JPEG header segments (before the image data) for which `drop(marker, payload)` is true. */
+function dropJpegSegments(bytes: Uint8Array, drop: (marker: number, payload: Uint8Array) => boolean): Uint8Array {
+  if (!isJpeg(bytes)) return bytes;
+  const keep: Uint8Array[] = [bytes.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= bytes.length && bytes[i] === 0xff) {
+    const marker = bytes[i + 1];
+    if (marker === 0xda) break; // start of scan: the rest is image data
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    const end = i + 2 + len;
+    if (len < 2 || end > bytes.length) break;
+    if (!drop(marker, bytes.subarray(i + 4, end))) keep.push(bytes.subarray(i, end));
+    i = end;
+  }
+  keep.push(bytes.subarray(i));
+  const out = new Uint8Array(keep.reduce((n, k) => n + k.length, 0));
+  let o = 0;
+  for (const k of keep) {
+    out.set(k, o);
+    o += k.length;
+  }
+  return out;
+}
+
+const isXmp = (marker: number, payload: Uint8Array) =>
+  marker === 0xe1 && XMP_HEADERS.some((h) => bytesToBinary(payload.subarray(0, h.length)) === h);
+
+/**
+ * Returns a JPEG copy without GPS data, or without any metadata when `all`
+ * (EXIF, XMP, IPTC/Photoshop and comments; the colour profile is kept).
+ * XMP can repeat GPS coordinates, so the GPS-only copy drops XMP as well.
+ */
 export function stripJpegMetadata(bytes: Uint8Array, all: boolean): Uint8Array {
+  if (all) return dropJpegSegments(bytes, (m) => m === 0xe1 || m === 0xed || m === 0xfe);
   const bin = bytesToBinary(bytes);
-  if (all) return binaryToBytes(piexif.remove(bin));
   const exif = piexif.load(bin);
   exif.GPS = {};
-  return binaryToBytes(piexif.insert(piexif.dump(exif), bin));
+  return dropJpegSegments(binaryToBytes(piexif.insert(piexif.dump(exif), bin)), isXmp);
 }
 
 /** Copies EXIF from a source JPEG into freshly encoded JPEG bytes. */
