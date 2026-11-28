@@ -95,6 +95,15 @@ export function putRaster(r: Raster, id = newId('r')): string {
   store.set(id, r);
   return id;
 }
+/** Frees rasters that none of `docs` reference (the in-progress mask stroke is kept). */
+export function pruneRasters(docs: Doc[]) {
+  const live = new Set<string>(['working-mask']);
+  for (const d of docs) for (const l of d.layers) {
+    live.add(l.sourceId);
+    if (l.maskId) live.add(l.maskId);
+  }
+  for (const id of store.keys()) if (!live.has(id)) store.delete(id);
+}
 export function getRaster(id: string): Raster {
   const r = store.get(id);
   if (!r) throw new Error(`Missing raster ${id}`);

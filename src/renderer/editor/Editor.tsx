@@ -9,7 +9,7 @@ import { Curves } from './Curves';
 import { useHistory } from './history';
 import {
   BLEND_MODES, HSL_BANDS, PRESETS, activeLayer, canvas, cropDoc, defaultAdjustments, getRaster, makeLayer, newDoc,
-  putRaster, transformDoc, updateLayer, type Adjustments, type BlendMode, type Doc, type HslBand, type Layer, type Rect,
+  pruneRasters, putRaster, transformDoc, updateLayer, type Adjustments, type BlendMode, type Doc, type HslBand, type Layer, type Rect,
 } from './model';
 import { renderDoc, renderFull } from './render';
 
@@ -25,7 +25,7 @@ const BAND_COLORS: Record<HslBand, string> = {
 function Slider(props: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }) {
   const { label, value, min, max, step = 1, onChange } = props;
   return (
-    <label className="slider" onDoubleClick={() => onChange(0)} title="Double-click to reset">
+    <label className="slider" onDoubleClick={() => onChange(Math.min(max, Math.max(min, 0)))} title="Double-click to reset">
       <span>{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
       <output>{step < 1 ? value.toFixed(2) : value}</output>
@@ -57,8 +57,11 @@ export function Editor({ open, onInspect }: { open: OpenRequest | null; onInspec
   const previewScale = doc ? Math.min(1, PREVIEW_MAX / Math.max(doc.width, doc.height)) : 1;
   const displayScale = zoom === 'fit' ? fitScale : zoom;
 
+  const editedRef = useRef(false);
+  editedRef.current = history.entries.length > 1;
   const openPath = useCallback(
     async (path: string) => {
+      if (editedRef.current && !window.confirm('Open another photo? Unexported edits and undo history will be lost.')) return;
       setBusy(true);
       setStatus(null);
       try {
@@ -75,6 +78,10 @@ export function Editor({ open, onInspect }: { open: OpenRequest | null; onInspec
     },
     [history.reset],
   );
+
+  useEffect(() => {
+    pruneRasters(history.entries.map((e) => e.doc));
+  }, [history.entries]);
 
   useEffect(() => {
     if (open) openPath(open.path);
@@ -298,7 +305,7 @@ export function Editor({ open, onInspect }: { open: OpenRequest | null; onInspec
     const ctx = c.getContext('2d')!;
     const sx = c.width / l.width;
     const sy = c.height / l.height;
-    const radius = (brush.size / 2) * sx;
+    const radius = Math.max(0.5, (brush.size / 2) * sx);
     ctx.globalCompositeOperation = brush.mode === 'hide' ? 'destination-out' : 'source-over';
     const dist = Math.hypot(to[0] - from[0], to[1] - from[1]) * sx;
     const steps = Math.max(1, Math.ceil(dist / (radius * 0.25)));
