@@ -52,6 +52,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
   const [propsOpen, setPropsOpen] = useState(true);
   const stripRef = useRef<HTMLDivElement>(null);
   const lastWheel = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const g = groups[Math.min(gi, groups.length - 1)];
@@ -168,6 +169,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!rootRef.current?.offsetParent) return;
       const t = e.target as HTMLElement;
       if (t.closest('input, select, textarea') && !(t as HTMLInputElement).type?.match(/checkbox/)) return;
       if (e.key === 'ArrowRight') step(1);
@@ -219,7 +221,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
   const dateBest = bm && formatMetaDate(bm);
 
   return (
-    <div className={`dup-review ${propsOpen ? '' : 'props-collapsed'}`}>
+    <div ref={rootRef} className={`dup-review ${propsOpen ? '' : 'props-collapsed'}`}>
       <div className="dup-groups" ref={listRef}>
         {groups.map((grp, n) => {
           const b = grp.items.find((i) => i.best) ?? grp.items[0];
