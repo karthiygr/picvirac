@@ -160,8 +160,8 @@ function registerIpc() {
   });
   ipcMain.handle('cache:clear', async () => {
     const dir = join(requireDataDir(), 'cache');
-    await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
+    for (const f of await readdir(dir)) if (f.endsWith('.json')) await rm(join(dir, f), { force: true });
   });
 }
 
