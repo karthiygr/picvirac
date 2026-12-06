@@ -172,6 +172,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
       if (!rootRef.current?.offsetParent) return;
       const t = e.target as HTMLElement;
       if (t.closest('input, select, textarea') && !(t as HTMLInputElement).type?.match(/checkbox/)) return;
+      if ((e.key === 'Enter' || e.key === ' ') && t.closest('button')) return;
       if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowDown') selectGroup(gi + 1);
