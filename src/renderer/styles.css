@@ -167,8 +167,12 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .dup-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); box-shadow: 0 0 0 4px #6366f133, 0 10px 40px #0008; }
 .dup-row { display: flex; gap: 8px; align-items: stretch; flex: none; }
 .dup-row > .nav { flex: none; padding: 0 14px; font-size: 14px; }
-.dup-row-actions { display: flex; flex-direction: column; gap: 6px; justify-content: center; flex: none; }
-.dup-row-actions button { padding: 9px 18px; min-width: 150px; font-weight: 600; }
+.dup-row-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+.dup-row-stack { display: flex; flex-direction: column; gap: 6px; }
+.dup-row-stack button { padding: 9px 18px; min-width: 150px; font-weight: 600; }
+.dup-next { align-self: stretch; width: 48px; padding: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: 1px solid #ffffff33; color: #e5e7eb; }
+.dup-next:hover:not(:disabled) { background: #ffffff14; border-color: #ffffff66; }
+.dup-next:disabled { opacity: 0.35; }
 .dup-strip { flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 4px; align-items: stretch; }
 .dup-keep, .dup-rest, .dup-del { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 10px; flex: none; min-height: 96px; }
 .dup-keep { position: relative; border: 3px solid #22c55e; background: #22c55e14; padding-top: 18px; min-width: 130px; }
@@ -215,6 +219,7 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 button.tiny { padding: 1px 6px; font-size: 10px; margin-left: 6px; }
 @media (max-width: 1100px) { .dup-review { grid-template-columns: minmax(0, 3fr) minmax(200px, 1fr); } .dup-groups { display: none; } }
 .dup-review.props-collapsed { grid-template-columns: minmax(150px, 0.75fr) minmax(0, 4fr) 36px; }
+@media (max-width: 1100px) { .dup-review.props-collapsed { grid-template-columns: minmax(0, 1fr) 36px; } }
 .dup-props.collapsed { padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .vertical { writing-mode: vertical-rl; }
 .props-head { margin: -4px 0 6px; }

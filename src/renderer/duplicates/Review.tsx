@@ -172,6 +172,7 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
       if (!rootRef.current?.offsetParent) return;
       const t = e.target as HTMLElement;
       if (t.closest('input, select, textarea') && !(t as HTMLInputElement).type?.match(/checkbox/)) return;
+      if ((e.key === 'Enter' || e.key === ' ') && t.closest('.dup-row-actions button')) return;
       if (e.key === 'ArrowRight') step(1);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowDown') selectGroup(gi + 1);
@@ -272,21 +273,34 @@ export function Review({ groups, selected, toggle, onAccept, onOpen, onInspect }
             )}
           </div>
           <div className="dup-row-actions">
+            <div className="dup-row-stack">
+              <button
+                className="accept"
+                onClick={accept}
+                disabled={busy || resolved(g)}
+                title="Move the photos in the red box to Trash and keep the green ones (Enter)"
+              >
+                {resolved(g) ? 'Done ✓' : busy ? 'Moving…' : doomed.length ? `Accept · trash ${doomed.length}` : 'Accept · keep all'}
+              </button>
+              <button
+                className={selected.has(item.path) ? '' : 'danger'}
+                onClick={markDelete}
+                disabled={busy || resolved(g) || g.items.length === 1}
+                title="Move this photo to the red box, or back to Keep (Space)"
+              >
+                {selected.has(item.path) ? 'Restore' : 'Delete'}
+              </button>
+            </div>
             <button
-              className="accept"
-              onClick={accept}
-              disabled={busy || resolved(g)}
-              title="Move the photos in the red box to Trash and keep the green ones (Enter)"
+              className="dup-next"
+              onClick={() => step(1)}
+              disabled={pos >= order.length - 1 && gi >= groups.length - 1}
+              title="Next photo (→)"
+              aria-label="Next photo"
             >
-              {resolved(g) ? 'Done ✓' : busy ? 'Moving…' : doomed.length ? `Accept · trash ${doomed.length}` : 'Accept · keep all'}
-            </button>
-            <button
-              className={selected.has(item.path) ? '' : 'danger'}
-              onClick={markDelete}
-              disabled={busy || resolved(g) || g.items.length === 1}
-              title="Move this photo to the red box, or back to Keep (Space)"
-            >
-              {selected.has(item.path) ? 'Restore' : 'Delete'}
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 5l7 7-7 7" />
+              </svg>
             </button>
           </div>
         </div>
